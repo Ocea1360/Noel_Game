@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Traîneau Étoilé</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1245">
+<meta name="description" content="Un petit jeu de Noël à un doigt : guide le traîneau du Père Noël et attrape les boules !">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+/* ---------- Base : plein écran tactile, aucun défilement de la page ---------- */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1245;overscroll-behavior:none;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hidden{display:none!important}
+
+/* ---------- Écrans (menus) superposés au canvas ---------- */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  background:linear-gradient(180deg,rgba(6,9,40,.88) 0%,rgba(10,14,60,.84) 60%,rgba(10,14,60,.9) 100%)}
+.panel{width:100%;max-width:420px;margin:auto 0}
+h1{margin:0;text-align:center;font-size:32px;line-height:1.05;letter-spacing:.5px;font-weight:800;
+  background:linear-gradient(180deg,#fff7c9,#ffc83d 60%,#f08a1c);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))}
+.sub{margin:4px 0 10px;text-align:center;font-size:14px;opacity:.9}
+h2{margin:0 0 6px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:#ffe08a}
+.card{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:10px 12px;margin:8px 0}
+.row{display:flex;gap:8px;align-items:center}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:8px}
+.chip{background:rgba(255,255,255,.12);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
+
+/* ---------- Boutons ---------- */
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}
+.btn-main{display:block;width:100%;padding:14px;margin:8px 0;font-size:24px;font-weight:800;letter-spacing:1px;
+  color:#fff;background:linear-gradient(180deg,#ff5468,#d1182f);border-radius:18px;border:2px solid #ffd166;
+  box-shadow:0 6px 0 #8f1020,0 10px 18px rgba(0,0,0,.4);text-shadow:0 2px 0 rgba(0,0,0,.25);transition:transform .06s}
+.btn-main:active{transform:translateY(4px);box-shadow:0 2px 0 #8f1020,0 4px 10px rgba(0,0,0,.4)}
+.btn-sec{padding:10px 14px;background:rgba(255,255,255,.14);border-radius:12px;font-weight:600;font-size:15px}
+.btn-sec:active{background:rgba(255,255,255,.25)}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.1);border:2px solid transparent;font-weight:700;font-size:15px;line-height:1.15}
+.seg button small{display:block;font-weight:500;font-size:11px;opacity:.8}
+.seg button.on{background:rgba(255,209,102,.2);border-color:#ffd166}
+
+/* ---------- Barres de progression ---------- */
+.ch{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:6px 0;font-size:13px}
+.ch .bar{grid-column:1/3}
+.bar{height:9px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#6ee7a8,#3ddc84);transition:width .5s}
+.bar.gold i{background:linear-gradient(90deg,#ffe08a,#ffb703)}
+.ch.done .t{color:#ffe08a}
+
+/* ---------- Apparences ---------- */
+.skins{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 6px}
+.skin{flex:0 0 auto;width:62px;text-align:center;background:none;padding:0;min-height:0;font-size:10px;line-height:1.15}
+.skin .sw{width:46px;height:46px;border-radius:50%;margin:0 auto 3px;border:3px solid rgba(255,255,255,.3);
+  display:flex;align-items:center;justify-content:center;font-size:18px}
+.skin.on .sw{border-color:#ffd166;box-shadow:0 0 0 3px rgba(255,209,102,.35)}
+.skin.locked .sw{filter:grayscale(.85) brightness(.65)}
+
+/* ---------- Bouton pause en jeu ---------- */
+#btnPause{position:fixed;top:max(8px,env(safe-area-inset-top));right:8px;width:46px;height:46px;border-radius:50%;
+  background:rgba(255,255,255,.16);font-size:16px;font-weight:800;z-index:5;padding:0}
+
+/* ---------- Écran de fin ---------- */
+.big{font-size:56px;font-weight:800;text-align:center;line-height:1;margin:2px 0;text-shadow:0 3px 10px rgba(0,0,0,.4)}
+.title{text-align:center;font-size:20px;font-weight:800;margin:0;color:#ffe08a}
+.msg{text-align:center;font-size:15px;margin:6px 0;font-weight:600}
+.msg.rec{color:#ffe08a;font-size:17px}
+.small{font-size:12px;opacity:.85;text-align:center;margin:4px 0}
+.hist{display:flex;align-items:flex-end;gap:5px;height:44px;justify-content:center;margin-top:4px}
+.hist i{display:block;width:16px;background:rgba(255,255,255,.35);border-radius:4px 4px 0 0;min-height:3px}
+.hist i.cur{background:#ffd166}
+.banner{background:rgba(110,231,168,.16);border:1px solid rgba(110,231,168,.5);border-radius:14px;padding:8px 10px;margin:8px 0;font-size:14px;text-align:center}
+.banner button{margin-top:6px;padding:8px 14px;background:rgba(255,255,255,.18);border-radius:10px;font-weight:700}
+.gift-row{display:flex;gap:8px;align-items:center;justify-content:center}
+#eTree{display:block;margin:0 auto;width:150px;height:170px}
+
+/* ---------- Réglages ---------- */
+label.opt{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:15px}
+input[type=checkbox]{width:24px;height:24px}
+input[type=text]{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font-size:16px;text-transform:uppercase;-webkit-user-select:text;user-select:text}
+
+/* ---------- Message éphémère ---------- */
+#toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translate(-50%,20px);background:rgba(20,24,80,.95);
+  border:1px solid #ffd166;border-radius:14px;padding:10px 16px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;
+  transition:opacity .25s,transform .25s;z-index:20;max-width:90%;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-height:640px){h1{font-size:28px}.sub{margin-bottom:6px}.btn-main{font-size:21px;padding:11px}.card{padding:8px 10px;margin:6px 0}}
+@media (prefers-reduced-motion:reduce){.btn-main,.bar i{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Zone de jeu : fais glisser ton doigt pour déplacer le traîneau"></canvas>
+<button id="btnPause" class="hidden" aria-label="Pause">❚❚</button>
+
+<!-- ============ MENU ============ -->
+<div id="menu" class="screen">
+  <div class="panel">
+    <h1>Traîneau<br>Étoilé</h1>
+    <p class="sub">Attrape les boules, évite le charbon !</p>
+    <div class="chips">
+      <span class="chip" id="mSeries">❄️ Série : 0 jour</span>
+      <span class="chip" id="mBest">🏆 Record : 0</span>
+    </div>
+    <div class="seg" id="modes" role="group" aria-label="Mode de jeu">
+      <button id="modeZen" data-mode="zen">🌙 Zen<small>60 s · sans stress</small></button>
+      <button id="modeDefi" data-mode="defi">⭐ Défi<small>60 s · 3 vies</small></button>
+    </div>
+    <button class="btn-main" id="btnPlay">JOUER</button>
+    <div class="card" id="friendCard" hidden></div>
+    <div class="card">
+      <h2>Défis du jour</h2>
+      <div id="mChallenges"></div>
+    </div>
+    <div class="card">
+      <h2>Mon traîneau</h2>
+      <div class="skins" id="mSkins" role="group" aria-label="Apparence du traîneau"></div>
+      <div class="small" id="mSkinHint"></div>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:4px">
+      <button class="btn-sec" id="btnSettings" aria-label="Réglages">⚙️ Réglages</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PAUSE ============ -->
+<div id="pause" class="screen hidden" style="justify-content:center">
+  <div class="panel" style="max-width:320px">
+    <h1 style="font-size:30px">Pause</h1>
+    <p class="sub">Ta partie t'attend. Rien n'est perdu.</p>
+    <button class="btn-main" id="btnResume">REPRENDRE</button>
+    <div class="row" style="justify-content:center;gap:10px">
+      <button class="btn-sec" id="btnQuit">Quitter la partie</button>
+      <button class="btn-sec" id="btnSoundP" aria-label="Son">🔊</button>
+    </div>
+    <p class="small">En quittant, ton score et tes progrès sont gardés.</p>
+  </div>
+</div>
+
+<!-- ============ FIN DE PARTIE ============ -->
+<div id="end" class="screen hidden">
+  <div class="panel">
+    <p class="title" id="eTitle">Bravo !</p>
+    <div class="big" id="eScore">0</div>
+    <p class="msg rec" id="eRecord"></p>
+    <p class="msg" id="eNear"></p>
+    <canvas id="eTree" width="300" height="340" style="position:static;touch-action:auto" aria-label="Ton sapin décoré avec les boules attrapées"></canvas>
+    <p class="small" id="eTreeCap"></p>
+    <button class="btn-main" id="btnReplay">REJOUER</button>
+    <div class="banner hidden" id="eBreak">
+      🍵 <b>Pause ?</b> Tu joues depuis un moment. Un petit break fait du bien, le jeu sera encore là.
+      <br><button id="btnBreakOk">Je continue</button>
+    </div>
+    <div class="card" id="eFriend" hidden></div>
+    <div class="card"><h2>Défis du jour</h2><div id="eChallenges"></div></div>
+    <div class="card" id="eUnlock"></div>
+    <div class="card"><h2>Tes dernières parties</h2><div class="hist" id="eHist"></div><div class="small" id="eHistCap"></div></div>
+    <div class="row" style="justify-content:center;gap:10px;margin-top:6px">
+      <button class="btn-sec" id="btnMenu">Menu</button>
+      <button class="btn-sec" id="btnShare">📤 Défier un ami</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ RÉGLAGES ============ -->
+<div id="settings" class="screen hidden">
+  <div class="panel">
+    <h1 style="font-size:26px">Réglages</h1>
+    <div class="card">
+      <label class="opt">Sons <input type="checkbox" id="optSound"></label>
+      <label class="opt">Vibrations <input type="checkbox" id="optVibe"></label>
+    </div>
+    <div class="card">
+      <h2>Code d'un ami</h2>
+      <p class="small" style="text-align:left">Colle ici le code reçu (ex. <b>TZ1C-9KD</b>) pour relever son défi.</p>
+      <div class="row"><input type="text" id="friendInput" maxlength="16" placeholder="TZ1C-9KD" autocomplete="off" autocapitalize="characters">
+      <button class="btn-sec" id="btnFriendOk">OK</button></div>
+    </div>
+    <div class="card">
+      <h2>Mes données</h2>
+      <p class="small" style="text-align:left">Tout reste sur ton téléphone (localStorage). Aucun compte, aucune publicité, aucun envoi de données.</p>
+      <div class="row" style="flex-wrap:wrap">
+        <button class="btn-sec" id="btnExport">Copier mes statistiques</button>
+        <button class="btn-sec" id="btnReset">Tout effacer</button>
+      </div>
+    </div>
+    <button class="btn-main" id="btnSetClose" style="font-size:20px">Retour</button>
+    <p class="small">Traîneau Étoilé · v1.0</p>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="game.js"></script>
+</body>
+</html>
